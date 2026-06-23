@@ -1,6 +1,6 @@
 # LLM Inference Benchmark & Observability Dashboard
 
-A small toolkit for benchmarking local LLMs and visualizing the results in an interactive [Streamlit](https://streamlit.io/) dashboard.
+A toolkit for benchmarking local LLMs and visualizing the results in an interactive [Streamlit](https://streamlit.io/) dashboard.
 
 It measures key inference metrics: **time to first token (TTFT)**, **end-to-end latency**, **tokens generated**, **tokens per second**
 
@@ -12,7 +12,8 @@ It measures key inference metrics: **time to first token (TTFT)**, **end-to-end 
 | `dashboard.py` | Streamlit + Plotly dashboard that visualizes `results.csv`. |
 | `results.csv` | Generated output containing one row per inference run. |
 
-### Models Compared
+---
+## Models Compared
 The benchmark compares the following models by default:
 ```bash
 ollama pull tinyllama
@@ -22,6 +23,8 @@ ollama pull llama3.1:8b
 ```
 
 To benchmark a different set, feel free to edit the `models` list in `llm_benchmark.py`.
+
+---
 
 ## Steps
 
@@ -48,8 +51,6 @@ python -m streamlit run dashboard.py
 
 Then open the URL it prints (default: **http://localhost:8501**).
 
-> Note: launch with `python -m streamlit run dashboard.py`, **not** `python dashboard.py`.
-
 The dashboard lets you:
 
 - Filter by model.
@@ -58,30 +59,35 @@ The dashboard lets you:
 - View a scatter plot of latency vs. prompt length.
 - Inspect the raw data table.
 
-## Findings from the results
+---
+
+## Results & Findings
+<img src="/observability_dashboard.png" width="800">
 
 Observations from a sample run across the four models (`tinyllama`, `phi3`, `qwen2.5:3b`, `llama3.1:8b`):
 
-### Throughput and latency scale with model size
+### 1. Throughput and latency scale with model size
 
-- **`tinyllama` is the throughput leader** with roughly 3–5x faster tokens/sec than `llama3.1:8b` and the lowest end-to-end latency. It is the best choice when speed/cost matters more than answer quality.
-- **`llama3.1:8b` is the slowest** on both latency and throughput, as expected for the largest model. Reserve it for tasks where quality justifies the cost.
-- **`qwen2.5:3b` and `phi3` sit in the middle**, with `qwen2.5:3b` edging out `phi3` on throughput despite a smaller footprint.
-<br>
+- **`tinyllama` is the throughput leader** with roughly 3-5x faster tokens/sec than `llama3.1:8b` and the lowest end-to-end latency. It is the best choice when speed/cost matters more than answer quality.
+- **`llama3.1:8b` is the slowest** on both latency and throughput, as expected for the largest model.It's better for tasks where quality justifies the cost.
+- **`qwen2.5:3b` and `phi3` sit in the middle**, with `qwen2.5:3b` edging out `phi3` on throughput despite a smaller footprint. <br>
+
 Thus, we can see that there is a clear trade-off between model size and speed. Smaller models are dramatically faster, larger models are slower but generally more capable.
 
-### Time-to-first-token (TTFT) is dominated by cold starts and contention
+### 2. Time-to-first-token (TTFT) is dominated by cold starts and contention
 
-Median TTFT for every model is low (~2–5 s), but the box plots show large outliers (~70–105 s). These spikes line up with the **concurrency and burst experiments**, where multiple models are requested at once and Ollama must load/swap models into memory simultaneously. Takeaways:
-
+Median TTFT for every model is low (~2-5 s), but the box plots show large outliers (~70-105 s). These spikes line up with the _**concurrency**_ and _**burst**_ experiments, where multiple models are requested at once and Ollama must load/swap models into memory simultaneously. <br>
+Takeaways:
 - Steady-state TTFT is fast once a model is warm.
-- Running several distinct models concurrently on one machine causes heavy memory contention and large first-token delays. For low-latency serving, keep a model warm and avoid loading multiple large models at the same time.
+- Running several distinct models concurrently on one machine causes heavy memory contention and large first-token delays.
 
-### Latency vs. prompt length
+### 3. Latency vs. prompt length
 
 Within a single model, longer prompts increase latency, but **model size dominates prompt length** in this dataset. The longest prompts on `tinyllama` still finish faster than short prompts on `llama3.1:8b`. Choosing the right-sized model has more impact on latency than trimming prompt length.
 
-### Practical guidance
+---
+
+## Practical guidance
 
 - **Latency/throughput-sensitive workloads:** prefer `tinyllama` or `qwen2.5:3b`.
 - **Quality-sensitive workloads:** use `llama3.1:8b`, accepting higher latency.
